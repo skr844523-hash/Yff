@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Xbet1du Ultra Secure Chat</title>
+    
+    <link rel="icon" href="https://i.postimg.cc/50X5Lbk4/1769585491464.png">
+    <link rel="apple-touch-icon" href="https://i.postimg.cc/50X5Lbk4/1769585491464.png">
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#00a884">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root { --main-bg: #0b141a; --chat-bg: #111b21; --accent: #00a884; --admin: #ff4d4d; }
+        * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { margin: 0; background: var(--main-bg); color: white; height: 100vh; display: flex; justify-content: center; overflow: hidden; }
+        
+        .app-container { width: 100%; max-width: 500px; background: var(--chat-bg); display: flex; flex-direction: column; position: relative; }
+
+        /* Header */
+        header { background: #202c33; padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #222d34; }
+        .typing-indicator { font-size: 12px; color: var(--accent); display: none; }
+
+        /* Chat Window */
+        #chatBox { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); background-blend-mode: overlay; }
+        .msg { padding: 10px 14px; border-radius: 12px; max-width: 85%; font-size: 15px; position: relative; line-height: 1.4; animation: slideUp 0.2s ease; }
+        @keyframes slideUp { from { opacity:0; transform: translateY(5px); } to { opacity:1; transform: translateY(0); } }
+        
+        .sent { align-self: flex-end; background: #005c4b; border-bottom-right-radius: 2px; }
+        .recv { align-self: flex-start; background: #202c33; border-bottom-left-radius: 2px; }
+        .user-tag { font-size: 11px; font-weight: bold; margin-bottom: 4px; display: block; }
+
+        /* Input Bar */
+        .input-bar { background: #202c33; padding: 10px; display: flex; gap: 10px; align-items: center; }
+        input[type="text"] { flex: 1; background: #2a3942; border: none; padding: 12px 18px; border-radius: 25px; color: white; outline: none; }
+        .btn-send { background: var(--accent); border: none; width: 45px; height: 45px; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        /* Auth Screen */
+        #authScreen { position: absolute; inset: 0; background: var(--main-bg); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+        .auth-card { background: var(--chat-bg); padding: 30px; border-radius: 20px; border: 1px solid #222d34; width: 90%; }
+    </style>
+</head>
+<body>
+
+    <div id="authScreen">
+        <div class="auth-card">
+            <img src="https://i.postimg.cc/50X5Lbk4/1769585491464.png" width="80" style="border-radius: 20px; margin-bottom: 15px;">
+            <h2 style="color:var(--accent); margin-top:0;">Xbet1du Chat</h2>
+            <input type="text" id="nameInput" style="width:100%; padding:15px; border-radius:10px; border:none; background:#2a3942; color:white; margin-bottom:15px;" placeholder="أدخل اسمك المستعار...">
+            <button onclick="handleLogin()" style="width:100%; padding:15px; border-radius:10px; border:none; background:var(--accent); color:white; font-weight:bold; cursor:pointer;">دخول آمن</button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <img src="https://i.postimg.cc/50X5Lbk4/1769585491464.png" width="30" style="border-radius:5px;">
+                <span style="font-weight:bold;">Xbet1du Pro</span>
+            </div>
+            <div id="typingLabel" class="typing-indicator">يكتب الآن...</div>
+        </header>
+
+        <div id="chatBox"></div>
+
+        <div class="input-bar">
+            <button class="btn-send" style="background:transparent; font-size:20px;" onclick="document.getElementById('fileInp').click()">📎</button>
+            <input type="file" id="fileInp" hidden onchange="handleUpload(this)">
+            <input type="text" id="msgInput" placeholder="رسالة مشفرة..." oninput="sendTyping()">
+            <button class="btn-send" onclick="sendMsg()">➤</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAI2JtYFEjD73qh46XRBK6eFsLzgXB9rA",
+            authDomain: "sjsj-c0dfa.firebaseapp.com",
+            projectId: "sjsj-c0dfa",
+            storageBucket: "sjsj-c0dfa.appspot.com",
+            appId: "1:126155421282:web:0654138ff119c012b5433b"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const storage = getStorage(app);
+        const SEC_KEY = "Xbet1du_Security_2026"; // مفتاح التشفير
+
+        let user = { uid: "", username: "", role: "user" };
+
+        if (Notification.permission !== "granted") Notification.requestPermission();
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+        onAuthStateChanged(auth, async (u) => {
+            if (u) {
+                user.uid = u.uid;
+                const uDoc = await getDoc(doc(db, "users_secure", u.uid));
+                if(uDoc.exists()) {
+                    user = { uid: u.uid, ...uDoc.data() };
+                    document.getElementById('authScreen').style.display = 'none';
+                    initChat();
+                }
+            }
+        });
+
+        window.handleLogin = async () => {
+            const name = document.getElementById('nameInput').value.trim();
+            if(!name) return;
+            const uCred = await signInAnonymously(auth);
+            const role = name === "Xbet1du" ? "admin" : "user";
+            await setDoc(doc(db, "users_secure", uCred.user.uid), { username: name, role: role });
+            location.reload();
+        };
+
+        function initChat() {
+            const q = query(collection(db, "messages"), orderBy("time", "asc"));
+            onSnapshot(q, (snap) => {
+                const box = document.getElementById('chatBox');
+                snap.docChanges().forEach(change => {
+                    if (change.type === "added") {
+                        render(change.doc.data());
+                        if (change.doc.data().uid !== user.uid && document.hidden) {
+                            new Notification("Xbet1du Chat", { body: "وصلتك رسالة مشفرة 🔐", icon: "https://i.postimg.cc/50X5Lbk4/1769585491464.png" });
+                        }
+                    }
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+            listenTyping();
+        }
+
+        function render(d) {
+            const isMe = d.uid === user.uid;
+            const box = document.getElementById('chatBox');
+            let content = "";
+
+            if (d.type === 'img') {
+                content = `<img src="${d.url}" style="max-width:200px; border-radius:10px; cursor:pointer;" onclick="window.open('${d.url}')">`;
+            } else {
+                try {
+                    const bytes = CryptoJS.AES.decrypt(d.msg, SEC_KEY);
+                    content = bytes.toString(CryptoJS.enc.Utf8);
+                } catch(e) { content = "خطأ في فك التشفير 🔒"; }
+            }
+
+            box.innerHTML += `
+                <div class="msg ${isMe ? 'sent' : 'recv'}">
+                    <span class="user-tag" style="color:${d.role==='admin'?'var(--admin)':'var(--accent)'}">${d.name} ${d.role==='admin'?'👑':''}</span>
+                    <div>${content}</div>
+                </div>`;
+        }
+
+        window.sendMsg = async () => {
+            const inp = document.getElementById('msgInput');
+            if(!inp.value.trim()) return;
+            const encrypted = CryptoJS.AES.encrypt(inp.value, SEC_KEY).toString();
+            await addDoc(collection(db, "messages"), {
+                msg: encrypted, name: user.username, uid: user.uid, role: user.role, time: serverTimestamp()
+            });
+            inp.value = "";
+        };
+
+        window.handleUpload = async (input) => {
+            const file = input.files[0];
+            if(!file) return;
+            const sRef = ref(storage, `uploads/${Date.now()}_${file.name}`);
+            await uploadBytes(sRef, file);
+            const url = await getDownloadURL(sRef);
+            await addDoc(collection(db, "messages"), {
+                type: 'img', url: url, name: user.username, uid: user.uid, role: user.role, time: serverTimestamp()
+            });
+        };
+
+        window.sendTyping = () => {
+            setDoc(doc(db, "typing", user.uid), { name: user.username, active: true });
+            setTimeout(() => setDoc(doc(db, "typing", user.uid), { active: false }), 2000);
+        };
+
+        function listenTyping() {
+            onSnapshot(collection(db, "typing"), (snap) => {
+                let typers = [];
+                snap.forEach(d => { if(d.data().active && d.id !== user.uid) typers.push(d.data().name); });
+                document.getElementById('typingLabel').style.display = typers.length > 0 ? 'block' : 'none';
+            });
+        }
+    </script>
+</body>
+</html>
